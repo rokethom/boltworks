@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Boltworks — a physics sandbox</title>
+  <style>
+    :root { color-scheme: dark; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #10131a;
+      overflow: hidden;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+    }
+    canvas {
+      display: block;
+      width: min(100vw, 177.78vh);
+      height: min(56.25vw, 100vh);
+      background: #10131a;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+      cursor: crosshair;
+      touch-action: none;
+    }
+    #boot {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: #e8e2d4;
+      letter-spacing: 0.18em;
+      font-size: 12px;
+      text-transform: uppercase;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720" aria-label="Boltworks physics sandbox"></canvas>
+  </div>
+  <div id="boot">Boltworks · warming up the workshop</div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "boltworks",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Boltworks, a physics sandbox game for the browser.",
+  "license": "MIT",
+  "scripts": {
+    "serve": "node serve.ts",
+    "hand-in": "node main.ts"
+  }
+}
