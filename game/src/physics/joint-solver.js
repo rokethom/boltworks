@@ -3,7 +3,7 @@
 // limit). Every joint is solved with impulses, so its load shows up as a break
 // when the impulse passes the joint's strength.
 
-import { cross, crossSV, dot, normalize, rotateCS, sub } from '../math.js';
+import { cross, crossSV, dot, normalize, rotateCS, sub } from '../vector-math.js';
 
 const POSITION_BIAS = 0.22;
 const MAX_BIAS_SPEED = 380;
@@ -72,6 +72,11 @@ export class BoltJoint extends Joint {
     this.localB = rotateCS(sub(world, b.pos), cb, -sb);
     this.weld = opts.weld ?? false;
     this.referenceAngle = b.angle - a.angle;
+    // A hinge is the same pin as a bolt, but with stops: the relative angle may not
+    // pass minAngle/maxAngle around the reference. A weld ignores these (it locks).
+    this.minAngle = opts.minAngle ?? null;
+    this.maxAngle = opts.maxAngle ?? null;
+    this.limitImpulse = 0;
   }
 
   solve(dt, dtRatio) {
@@ -126,6 +131,31 @@ export class BoltJoint extends Joint {
         lambda = this.motorImpulse - old;
         a.angularVel -= lambda * iA;
         b.angularVel += lambda * iB;
+      }
+    }
+
+    // Hinge stops: push the relative angle back inside its allowed arc, and take
+    // the reaction torque for the load the hinge break strength is measured on.
+    if (!this.weld && this.minAngle !== null) {
+      const relative = b.angle - a.angle - this.referenceAngle;
+      let error = 0;
+      if (relative < this.minAngle) error = relative - this.minAngle;
+      else if (relative > this.maxAngle) error = relative - this.maxAngle;
+      if (error !== 0) {
+        const k = iA + iB;
+        if (k > 1e-9) {
+          const bias = -(0.35 / dt) * error;
+          const cDot = b.angularVel - a.angularVel;
+          let lambda = (bias - cDot) / k;
+          const maxImpulse = 900000 * dt;
+          this.limitImpulse = Math.max(-maxImpulse, Math.min(maxImpulse, this.limitImpulse + lambda));
+          lambda = this.limitImpulse;
+          a.angularVel -= lambda * iA;
+          b.angularVel += lambda * iB;
+          if (this.breakForce < Infinity && Math.abs(lambda) / dt > this.breakForce) this.broken = true;
+        }
+      } else {
+        this.limitImpulse = 0;
       }
     }
 
@@ -191,6 +221,9 @@ export class SpringJoint extends Joint {
     this.stiffness = opts.stiffness ?? 30;
     this.damping = opts.damping ?? 1.4;
   }
+
+  /** Springs are force-driven (see applyForces); the impulse solver has nothing to do. */
+  solve() {}
 
   applyForces(dt) {
     const { pA, pB } = this.worldAnchors;

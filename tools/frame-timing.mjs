@@ -1,9 +1,9 @@
 // Frame picker: runs a scene and prints where the cargo is at each tenth of a second,
 // so a screenshot is taken at the moment the thing it shows is actually in frame.
-import { Game } from '../game/src/game.js';
-import { applyScene } from '../game/src/shots.js';
-import { SCENES } from '../game/src/scenarios.js';
-import { STEP } from '../game/src/config.js';
+import { Game } from '../game/src/workshop-game.js';
+import { applyScene } from '../game/src/shot-runner.js';
+import { SCENES } from '../game/src/screenshot-scenarios.js';
+import { STEP } from '../game/src/tuning-and-materials.js';
 
 const canvas = { width: 1280, height: 720, getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) };
 

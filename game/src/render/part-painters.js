@@ -2,8 +2,8 @@
 // grain, rivets, treads or stencils so wood reads as wood and steel reads as steel.
 // The detail is derived from the body's id, so it is stable from frame to frame.
 
-import { MATERIALS } from '../config.js';
-import { makeRng } from '../rng.js';
+import { MATERIALS } from '../tuning-and-materials.js';
+import { makeRng } from '../seeded-random.js';
 
 /** Fill a path with the material's base palette plus a soft vertical light gradient. */
 function baseFill(ctx, material, w, h) {
@@ -99,6 +99,83 @@ function cargoDetail(ctx, rng, w, h) {
   ctx.fillText('CARGO', 0, 0);
 }
 
+/** A lattice truss: top and bottom chords joined by a zigzag web of diagonals. */
+function trussDetail(ctx, w, h) {
+  const half = h / 2;
+  ctx.strokeStyle = 'rgba(40, 50, 62, 0.85)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2 + 3, -half + 3);
+  ctx.lineTo(w / 2 - 3, -half + 3);
+  ctx.moveTo(-w / 2 + 3, half - 3);
+  ctx.lineTo(w / 2 - 3, half - 3);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(225, 236, 246, 0.55)';
+  ctx.lineWidth = 1.4;
+  const bays = Math.max(3, Math.round(w / 30));
+  ctx.beginPath();
+  for (let i = 0; i < bays; i += 1) {
+    const x0 = -w / 2 + (w / bays) * i;
+    const x1 = -w / 2 + (w / bays) * (i + 1);
+    ctx.moveTo(x0, -half + 3);
+    ctx.lineTo(x1, half - 3);
+    ctx.moveTo(x1, -half + 3);
+    ctx.lineTo(x0, half - 3);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#e6edf4';
+  for (let i = 0; i <= bays; i += 1) {
+    const x = -w / 2 + (w / bays) * i;
+    ctx.beginPath();
+    ctx.arc(x, -half + 3, 1.8, 0, Math.PI * 2);
+    ctx.arc(x, half - 3, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** A foam pad: quilted blocks with a bright stitched rim. */
+function foamDetail(ctx, w, h) {
+  ctx.strokeStyle = 'rgba(79, 111, 99, 0.6)';
+  ctx.lineWidth = 1;
+  const cells = Math.max(2, Math.round(w / 20));
+  for (let i = 1; i < cells; i += 1) {
+    const x = -w / 2 + (w / cells) * i;
+    ctx.beginPath();
+    ctx.moveTo(x, -h / 2 + 2);
+    ctx.lineTo(x, h / 2 - 2);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(-w / 2 + 3, 0);
+  ctx.lineTo(w / 2 - 3, 0);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/** An ice block: bright pane with fracture lines and a cold sheen. */
+function iceDetail(ctx, rng, w, h) {
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  ctx.lineWidth = 1.1;
+  for (let i = 0; i < 4; i += 1) {
+    const x0 = (rng() - 0.5) * w;
+    const y0 = (rng() - 0.5) * h;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x0 + (rng() - 0.5) * w * 0.7, y0 + (rng() - 0.5) * h * 0.8);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.beginPath();
+  ctx.moveTo(-w / 2 + 2, -h / 2 + 2);
+  ctx.lineTo(-w / 2 + w * 0.38, -h / 2 + 2);
+  ctx.lineTo(-w / 2 + 2, -h / 2 + h * 0.55);
+  ctx.closePath();
+  ctx.fill();
+}
+
 /** Paint one polygon body: base fill, material detail and a lit edge. */
 export function paintPolygon(ctx, body, w, h) {
   const material = MATERIALS[body.material] ?? MATERIALS.wood;
@@ -111,9 +188,12 @@ export function paintPolygon(ctx, body, w, h) {
   ctx.rect(-w / 2, -h / 2, w, h);
   ctx.clip();
   if (body.material === 'wood') woodGrain(ctx, rng, w, h);
+  else if (body.partType === 'truss') trussDetail(ctx, w, h);
   else if (body.material === 'steel') steelDetail(ctx, rng, w, h);
   else if (body.material === 'stone') stoneSpeckle(ctx, rng, w, h);
   else if (body.material === 'cargo') cargoDetail(ctx, rng, w, h);
+  else if (body.material === 'foam') foamDetail(ctx, w, h);
+  else if (body.material === 'ice') iceDetail(ctx, rng, w, h);
   ctx.restore();
 
   ctx.strokeStyle = material.edge;
@@ -168,6 +248,31 @@ export function paintWheel(ctx, body, radius) {
     ctx.lineTo(Math.cos(a) * radius * 0.62, Math.sin(a) * radius * 0.62);
   }
   ctx.stroke();
+}
+
+/** Paint a steel ball: forged sphere with a bright rim and a cast seam. */
+export function paintBall(ctx, body, radius) {
+  const material = MATERIALS[body.material] ?? MATERIALS.steel;
+  const g = ctx.createRadialGradient(-radius * 0.34, -radius * 0.38, radius * 0.08, 0, 0, radius);
+  g.addColorStop(0, '#eef3f8');
+  g.addColorStop(0.45, material.fill);
+  g.addColorStop(1, material.fillDark);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = material.edge;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(40, 50, 62, 0.45)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * 0.86, radius * 0.28, 0.2, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.beginPath();
+  ctx.arc(-radius * 0.34, -radius * 0.4, radius * 0.16, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 /** Paint the balloon bag: a stitched envelope with panel seams and highlight. */

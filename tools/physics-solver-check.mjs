@@ -1,9 +1,10 @@
 // Headless smoke test for the physics core: stack a tower, roll a wheel down a
 // slope, hang a plank from a bolt. Prints one line per check so a regression names
 // the subsystem that broke. Usage: node tools/physics-check.mjs
-import { World } from '../game/src/physics/world.js';
-import { Body, boxVerts } from '../game/src/physics/body.js';
-import { BoltJoint } from '../game/src/physics/joints.js';
+import { World } from '../game/src/physics/physics-world.js';
+import { Body, boxVerts } from '../game/src/physics/rigid-body.js';
+import { BoltJoint, SpringJoint } from '../game/src/physics/joint-solver.js';
+import { PHYSICS } from '../game/src/tuning-and-materials.js';
 
 const DT = 1 / 120;
 const run = (world, seconds) => {
@@ -99,4 +100,42 @@ function ground(world, y, width = 4000) {
   w.addJoint(new BoltJoint(beam, heavy, { x: 0, y: 100 }, { breakForce: 400 }));
   run(w, 1.2);
   console.log(`weak bolt snaps: breaks=${broke} ${broke >= 1 ? 'PASS' : 'FAIL'}`);
+}
+
+// 8. A hinge folds inside its stops but does not spin free like a bolt.
+{
+  const w = new World();
+  const beam = w.add(new Body({ verts: boxVerts(60, 8), x: 0, y: 200, kind: 'static' }));
+  const plank = w.add(new Body({ verts: boxVerts(50, 6), x: 30, y: 250, density: 1 }));
+  w.addJoint(new BoltJoint(beam, plank, { x: 0, y: 200 }, {
+    kind: 'hinge', minAngle: PHYSICS.hinge.minAngle, maxAngle: PHYSICS.hinge.maxAngle,
+    breakForce: PHYSICS.breakLoad.hinge,
+  }));
+  run(w, 2);
+  const rel = Math.abs(plank.angle - beam.angle);
+  console.log(`hinge stops: rel=${rel.toFixed(2)} limit=${PHYSICS.hinge.maxAngle} ${rel > 0.2 && rel <= PHYSICS.hinge.maxAngle + 0.06 ? 'PASS' : 'FAIL'}`);
+}
+
+// 9. A weld holds the same pair rigid: no relative rotation at all.
+{
+  const w = new World();
+  const beam = w.add(new Body({ verts: boxVerts(60, 8), x: 0, y: 200, kind: 'static' }));
+  const plank = w.add(new Body({ verts: boxVerts(50, 6), x: 30, y: 250, density: 1 }));
+  w.addJoint(new BoltJoint(beam, plank, { x: 0, y: 200 }, { weld: true }));
+  run(w, 2);
+  const rel = Math.abs(plank.angle - beam.angle);
+  console.log(`weld locks: rel=${rel.toFixed(4)} ${rel < 0.02 ? 'PASS' : 'FAIL'}`);
+}
+
+// 10. A spring stretches under a hanging weight but holds it up.
+{
+  const w = new World();
+  const beam = w.add(new Body({ verts: boxVerts(60, 8), x: 0, y: 200, kind: 'static' }));
+  const load = w.add(new Body({ verts: boxVerts(20, 20), x: 0, y: 300, density: 2 }));
+  w.addJoint(new SpringJoint(beam, load, { x: 0, y: 200 }, { x: 0, y: 300 }, {
+    kind: 'spring', restLength: 60, stiffness: PHYSICS.spring.stiffness, damping: PHYSICS.spring.damping,
+  }));
+  run(w, 2.5);
+  const dist = load.pos.y - 200;
+  console.log(`spring holds: dist=${dist.toFixed(1)} y=${load.pos.y.toFixed(1)} ${dist > 60 && dist < 240 ? 'PASS' : 'FAIL'}`);
 }

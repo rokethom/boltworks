@@ -2,7 +2,7 @@
 // Shapes are built from local vertices (polygons are counter-clockwise) and each
 // polygon keeps its edge normals so the collision code never recomputes them.
 
-import { rotateCS, dot, cross, vec } from '../math.js';
+import { rotateCS, dot, cross, vec } from '../vector-math.js';
 
 export const STATIC = 0;
 export const DYNAMIC = 1;

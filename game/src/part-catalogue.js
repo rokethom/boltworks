@@ -2,8 +2,8 @@
 // material, what it costs out of the level's part budget, and how a body of it is
 // built. The toolbar, the builder and the shot scenes all read this table.
 
-import { Body, boxVerts } from './physics/body.js';
-import { MATERIALS, PHYSICS } from './config.js';
+import { Body, boxVerts } from './physics/rigid-body.js';
+import { MATERIALS, PHYSICS } from './tuning-and-materials.js';
 
 /** The parts a player can place, in toolbar order. */
 export const PARTS = {
@@ -27,30 +27,61 @@ export const PARTS = {
     size: { w: 168, h: 22 },
     hint: 'Long and strong. Spans a gap that planks cannot.',
   },
+  truss: {
+    id: 'truss',
+    name: 'Lattice Truss',
+    hotkey: '3',
+    cost: 2,
+    material: 'steel',
+    shape: 'poly',
+    size: { w: 240, h: 30 },
+    densityScale: 0.42,
+    hint: 'Light for its reach. One truss crosses a whole ravine.',
+  },
   block: {
     id: 'block',
     name: 'Concrete Block',
-    hotkey: '3',
+    hotkey: '4',
     cost: 1,
     material: 'stone',
     shape: 'poly',
     size: { w: 46, h: 46 },
     hint: 'Heavy footing. Stack it high or drop it on something.',
   },
+  ball: {
+    id: 'ball',
+    name: 'Steel Ball',
+    hotkey: '5',
+    cost: 1,
+    material: 'steel',
+    shape: 'circle',
+    size: { radius: 22 },
+    hint: 'A rolling counterweight. Send it down a ramp.',
+  },
   wheel: {
     id: 'wheel',
     name: 'Rubber Wheel',
-    hotkey: '4',
+    hotkey: '6',
     cost: 1,
     material: 'rubber',
     shape: 'circle',
     size: { radius: 18 },
     hint: 'Grips the ground. Bolt it to a plank and the rig rolls.',
   },
+  pad: {
+    id: 'pad',
+    name: 'Foam Pad',
+    hotkey: '7',
+    cost: 1,
+    material: 'foam',
+    shape: 'poly',
+    size: { w: 76, h: 20 },
+    hint: 'Soft and springy. Catch a falling crate without breaking it.',
+  },
   balloon: {
     id: 'balloon',
     name: 'Lift Bag',
-    hotkey: '5',
+    hotkey: '8',
     cost: 2,
     material: 'balloon',
     shape: 'circle',
@@ -60,7 +91,7 @@ export const PARTS = {
   bomb: {
     id: 'bomb',
     name: 'Powder Charge',
-    hotkey: '6',
+    hotkey: '9',
     cost: 2,
     material: 'bomb',
     shape: 'circle',
@@ -74,35 +105,52 @@ export const LINKERS = {
   bolt: {
     id: 'bolt',
     name: 'Bolt',
-    hotkey: '7',
+    hotkey: 'z',
     cost: 0,
-    hint: 'Pins two parts at a joint so they can swing.',
+    hint: 'Pins two parts at a joint so they swing freely.',
   },
   weld: {
     id: 'weld',
     name: 'Weld',
-    hotkey: '8',
+    hotkey: 'x',
     cost: 1,
-    hint: 'Locks two parts rigid, as one piece.',
+    hint: 'Locks two parts rigid, as one piece. Strong, but it cannot flex.',
   },
   rope: {
     id: 'rope',
     name: 'Rope',
-    hotkey: '9',
+    hotkey: 'c',
     cost: 1,
     hint: 'A slack line between two parts, good for swinging loads.',
+  },
+  hinge: {
+    id: 'hinge',
+    name: 'Hinge',
+    hotkey: 'v',
+    cost: 1,
+    hint: 'A bolt with stops: it folds a quarter turn each way, then holds.',
+  },
+  spring: {
+    id: 'spring',
+    name: 'Spring',
+    hotkey: 'b',
+    cost: 1,
+    hint: 'A soft link that stretches and rebounds: absorbs a hard landing.',
   },
   motor: {
     id: 'motor',
     name: 'Drive Motor',
-    hotkey: '0',
+    hotkey: 'f',
     cost: 2,
     hint: 'Click a wheel, then a body, to power the wheel.',
   },
 };
 
 /** Toolbar order, parts first then linkers. */
-export const TOOL_ORDER = ['plank', 'beam', 'block', 'wheel', 'balloon', 'bomb', 'bolt', 'weld', 'rope', 'motor'];
+export const TOOL_ORDER = [
+  'plank', 'beam', 'truss', 'block', 'ball', 'wheel', 'pad', 'balloon', 'bomb',
+  'bolt', 'weld', 'rope', 'hinge', 'spring', 'motor',
+];
 
 /** Build the body for one placed part, already tuned with its material. */
 export function createPart(type, x, y, angle = 0) {
@@ -116,7 +164,7 @@ export function createPart(type, x, y, angle = 0) {
     x,
     y,
     angle,
-    density: material.density,
+    density: material.density * (def.densityScale ?? 1),
     friction: material.friction,
     restitution: material.restitution,
     material: def.material,
@@ -183,5 +231,7 @@ export function createCargoBall(x, y, radius = 26) {
 export function jointStrength(kind) {
   if (kind === 'rope') return PHYSICS.breakLoad.rope;
   if (kind === 'weld') return PHYSICS.breakLoad.weld;
+  if (kind === 'hinge') return PHYSICS.breakLoad.hinge;
+  if (kind === 'spring') return PHYSICS.breakLoad.spring;
   return PHYSICS.breakLoad.bolt;
 }

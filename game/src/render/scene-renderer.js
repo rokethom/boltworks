@@ -2,9 +2,9 @@
 // joints between them, the ghost of the part being placed, and the effect layer.
 // The camera is a world-space rectangle fitted into the canvas.
 
-import { COLORS } from '../config.js';
-import { paintPolygon, paintWheel, paintBalloon, paintBomb } from './materials.js';
-import { drawBackdrop, drawTrussFrame, drawGrid, drawVignette } from './scene.js';
+import { COLORS } from '../tuning-and-materials.js';
+import { paintPolygon, paintWheel, paintBalloon, paintBomb, paintBall } from './part-painters.js';
+import { drawBackdrop, drawTrussFrame, drawGrid, drawVignette } from './workshop-backdrop.js';
 
 export class Renderer {
   constructor(canvas) {
@@ -181,6 +181,7 @@ export class Renderer {
         if (body.material === 'rubber') paintWheel(ctx, body, body.radius);
         else if (body.material === 'balloon') paintBalloon(ctx, body, body.radius);
         else if (body.material === 'bomb') paintBomb(ctx, body, body.radius);
+        else if (body.partType === 'ball' || body.material === 'steel') paintBall(ctx, body, body.radius);
         else {
           ctx.fillStyle = '#8a94a4';
           ctx.beginPath();
@@ -260,6 +261,25 @@ export class Renderer {
           else ctx.lineTo(px, py);
         }
         ctx.stroke();
+        continue;
+      }
+      if (joint.kind === 'hinge') {
+        // A hinge draws its allowed arc: the part can fold inside these spokes.
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.strokeStyle = 'rgba(255, 180, 84, 0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, -joint.maxAngle + joint.a.angle, joint.maxAngle + joint.a.angle);
+        ctx.stroke();
+        ctx.fillStyle = '#e8c88a';
+        ctx.strokeStyle = '#3a3830';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
         continue;
       }
       // Bolt or weld: a plate with a rivet, sized to the parts it holds.

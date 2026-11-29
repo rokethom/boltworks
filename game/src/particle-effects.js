@@ -2,7 +2,7 @@
 // hit hard, shards when a joint snaps, blast rings for charges, confetti when a
 // challenge is cleared, and a light camera shake that ties them together.
 
-import { makeRng, rand } from './rng.js';
+import { makeRng, rand } from './seeded-random.js';
 
 const rng = makeRng(1337);
 

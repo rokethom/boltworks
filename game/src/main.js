@@ -1,10 +1,10 @@
 // Boot: build the game on the page's canvas, wire the mouse and keyboard, run the
 // fixed-step loop, and handle the ?shot=<scene> mode the screenshots are taken in.
 
-import { Game } from './game.js';
-import { runShot } from './shots.js';
-import { TOOL_ORDER, PARTS, LINKERS } from './parts.js';
-import { LEVELS } from './levels.js';
+import { Game } from './workshop-game.js';
+import { runShot } from './shot-runner.js';
+import { TOOL_ORDER, PARTS, LINKERS } from './part-catalogue.js';
+import { LEVELS } from './level-definitions.js';
 
 const canvas = document.getElementById('game');
 const boot = document.getElementById('boot');
@@ -91,8 +91,8 @@ window.addEventListener('keydown', (event) => {
     game.soundOn = game.audio.enabled;
     return;
   }
-  // Number keys pick a tool by the hotkey printed on its cell.
-  const slot = TOOL_ORDER.find((id) => (PARTS[id] ?? LINKERS[id]).hotkey === key);
+  // Number and letter keys pick a tool by the hotkey printed on its cell.
+  const slot = TOOL_ORDER.find((id) => (PARTS[id] ?? LINKERS[id]).hotkey === key.toLowerCase());
   if (slot) {
     game.tool = slot;
     game.pending = null;

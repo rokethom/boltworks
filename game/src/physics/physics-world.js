@@ -2,8 +2,8 @@
 // impulse solver, joints, and the sleep bookkeeping that keeps a busy sandbox fast.
 // One call to step(dt) advances the simulation by dt seconds.
 
-import { collide } from './collide.js';
-import { vec } from '../math.js';
+import { collide } from './contact-manifolds.js';
+import { vec } from '../vector-math.js';
 
 const SLOP = 0.6;
 const BAUMGARTE = 0.2;

@@ -3,8 +3,8 @@
 // frame worth keeping. `?shot=<name>` at boot selects one; the page then renders
 // and holds that frame, so a screenshot is always a render of the game's own code.
 
-import { SCENES } from './scenarios.js';
-import { STEP } from './config.js';
+import { SCENES } from './screenshot-scenarios.js';
+import { STEP } from './tuning-and-materials.js';
 
 /** Build one scene's parts and links into the game that is already on its level. */
 export function applyScene(game, scene) {
@@ -22,6 +22,7 @@ export function applyScene(game, scene) {
     game.linkBodies(link.kind, a, b, anchor);
   }
   if (scene.tool) game.tool = scene.tool;
+  if (scene.view) game.camera = game.renderer.cameraFor(scene.view);
   if (scene.ghost) {
     // Park the pointer where the scene wants the ghost so it draws in place.
     game.mouse.worldX = scene.ghost.x;
@@ -72,10 +73,15 @@ export function playScene(game, scene) {
     game.step(frameDt);
     game.effects.update(frameDt, 1150);
     game.evaluate();
+    // The HUD's result banner fades in over resultTime; advance it while the shot
+    // holds on the finished frame so the banner is actually painted.
+    if (game.result) game.resultTime += frameDt;
     if (game.result && resultAt < 0) resultAt = t;
     if (game.result && scene.stopOnResult && t > resultAt + (scene.settle ?? 0.8)) break;
   }
   game.paused = true;
+  // A frozen frame should show its result card fully faded in, not mid-fade.
+  if (game.result) game.resultTime = 1;
   return { frames: total, result: game.result, resultAt };
 }
 

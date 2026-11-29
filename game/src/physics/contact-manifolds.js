@@ -3,7 +3,7 @@
 // manifold points from body A to body B, and each point carries its penetration
 // depth so the solver can push the pair apart.
 
-import { dot, sub, normalize, length } from '../math.js';
+import { dot, sub, normalize, length } from '../vector-math.js';
 
 const SEPARATION_TOLERANCE = 0.35;
 

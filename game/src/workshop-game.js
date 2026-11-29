@@ -2,16 +2,16 @@
 // Build mode places parts and links them; pressing run copies the blueprint back into
 // a fresh world and lets gravity take over; the level's check() decides the result.
 
-import { World } from './physics/world.js';
-import { BoltJoint, RopeJoint } from './physics/joints.js';
-import { Renderer } from './render/renderer.js';
-import { Toolbar } from './ui/toolbar.js';
-import { Hud } from './ui/hud.js';
-import { Effects } from './effects.js';
-import { Audio } from './audio.js';
-import { LEVELS, levelById } from './levels.js';
-import { PARTS, LINKERS, TOOL_ORDER, createPart, createCargo, jointStrength } from './parts.js';
-import { COLORS, GRAVITY, MAX_STEPS_PER_FRAME, PHYSICS, STEP } from './config.js';
+import { World } from './physics/physics-world.js';
+import { BoltJoint, RopeJoint, SpringJoint } from './physics/joint-solver.js';
+import { Renderer } from './render/scene-renderer.js';
+import { Toolbar } from './ui/part-palette.js';
+import { Hud } from './ui/heads-up-display.js';
+import { Effects } from './particle-effects.js';
+import { Audio } from './sound-effects.js';
+import { LEVELS, levelById } from './level-definitions.js';
+import { PARTS, LINKERS, TOOL_ORDER, createPart, createCargo, jointStrength } from './part-catalogue.js';
+import { COLORS, GRAVITY, MAX_STEPS_PER_FRAME, PHYSICS, STEP } from './tuning-and-materials.js';
 
 const GRID = 24;
 
@@ -139,11 +139,35 @@ export class Game {
       this.world.addJoint(joint);
       return joint;
     }
+    if (kind === 'spring') {
+      const joint = new SpringJoint(a, b, anchor, {
+        x: b.pos.x + (anchor.x - b.pos.x) * 0.5,
+        y: b.pos.y + (anchor.y - b.pos.y) * 0.5,
+      }, {
+        ...opts,
+        kind: 'spring',
+        restLength: Math.max(26, Math.hypot(b.pos.x - a.pos.x, b.pos.y - a.pos.y)),
+        stiffness: PHYSICS.spring.stiffness,
+        damping: PHYSICS.spring.damping,
+      });
+      this.world.addJoint(joint);
+      return joint;
+    }
     if (kind === 'motor') {
       const joint = new BoltJoint(a, b, anchor, {
         ...opts,
         maxTorque: PHYSICS.motor.torque,
         motorSpeed: PHYSICS.motor.speed,
+      });
+      this.world.addJoint(joint);
+      return joint;
+    }
+    if (kind === 'hinge') {
+      const joint = new BoltJoint(a, b, anchor, {
+        ...opts,
+        kind: 'hinge',
+        minAngle: PHYSICS.hinge.minAngle,
+        maxAngle: PHYSICS.hinge.maxAngle,
       });
       this.world.addJoint(joint);
       return joint;
@@ -257,10 +281,13 @@ export class Game {
       return;
     }
     if (!this.canAfford(LINKERS[tool].cost)) return;
-    this.linkBodies(tool, this.pending, hit, {
-      x: (this.pending.pos.x + hit.pos.x) / 2,
-      y: (this.pending.pos.y + hit.pos.y) / 2,
-    });
+    // A wheel is bolted at its axle, not at the midpoint between the two centres:
+    // otherwise the pin fights the wheel and the cart will not roll.
+    const wheel = this.pending.isWheel ? this.pending : hit.isWheel ? hit : null;
+    const anchor = wheel && (tool === 'bolt' || tool === 'motor')
+      ? { x: wheel.pos.x, y: wheel.pos.y }
+      : { x: (this.pending.pos.x + hit.pos.x) / 2, y: (this.pending.pos.y + hit.pos.y) / 2 };
+    this.linkBodies(tool, this.pending, hit, anchor);
     this.pending = null;
     if (this.soundOn) this.audio.bolt();
   }
@@ -424,7 +451,14 @@ export class Game {
       time: this.time,
       holdTimer: this.holdTimer,
     };
-    const status = this.levelState.check(state);
+    const status = (() => {
+      const read = this.levelState.check(state);
+      // Every challenge has a clock: a build that never resolves fails when time is up.
+      if (read.status === 'running' && this.level.timeLimit && this.time > this.level.timeLimit) {
+        return { status: 'failed', reason: this.level.timeOutReason ?? 'The clock ran out', progress: read.progress };
+      }
+      return read;
+    })();
     this.status = status;
     if (status.status === 'running') {
       const calm = this.world.kinetic < 60;
